@@ -4,6 +4,7 @@ import TryCatch from "../lib/tryCatch.js";
 import { UserModel } from "../model/User.js";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../config/env.js";
+import type { AuthenticatedRequest } from "../middleware/auth.js";
 
 // ==================== LOGIN - Send OTP ====================
 export const loginUser = TryCatch(async (req, res, next) => {
@@ -113,111 +114,107 @@ export const verifyUser = TryCatch(async (req, res, next) => {
 });
 
 // ==================== GET USER PROFILE ====================
-export const getUserProfile = TryCatch(async (req, res, next) => {
-  // @ts-ignore - userId is added by auth middleware
-  const userId = req.userId;
+export const getUserProfile = TryCatch(
+  async (req: AuthenticatedRequest, res, next) => {
+    const userId = req.user?.userId;
 
-  if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
+    if (!userId) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    const user = await UserModel.findById(userId).select("-__v");
+
+    if (!user) {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      user: {
+        email: user.email,
+        userName: user.userName,
+      },
+    });
   }
-
-  const user = await UserModel.findById(userId).select("-__v");
-
-  if (!user) {
-    res.status(404).json({ message: "User not found" });
-    return;
-  }
-
-  res.status(200).json({
-    success: true,
-    user: {
-      email: user.email,
-      userName: user.userName,
-    },
-  });
-});
+);
 
 // ==================== UPDATE USER PROFILE ====================
-export const updateUserProfile = TryCatch(async (req, res, next) => {
-  // @ts-ignore - userId is added by auth middleware
-  const userId = req.userId;
-  const { userName } = req.body;
+export const updateUserProfile = TryCatch(
+  async (req: AuthenticatedRequest, res, next) => {
+    const userId = req.user?.userId;
+    const { userName } = req.body;
 
-  if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
+    if (!userId) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    if (!userName) {
+      res.status(400).json({ message: "userName is required" });
+      return;
+    }
+
+    // Check if username is already taken by another user
+    const existingUser = await UserModel.findOne({
+      userName,
+      _id: { $ne: userId },
+    });
+
+    if (existingUser) {
+      res.status(400).json({ message: "Username already taken" });
+      return;
+    }
+
+    const user = await UserModel.findByIdAndUpdate(
+      userId,
+      { userName },
+      { new: true, runValidators: true }
+    ).select("-__v");
+
+    if (!user) {
+      res.status(404).json({ message: "User not found" });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      user: {
+        email: user.email,
+        userName: user.userName,
+      },
+    });
   }
-
-  if (!userName) {
-    res.status(400).json({ message: "userName is required" });
-    return;
-  }
-
-  // Check if username is already taken by another user
-  const existingUser = await UserModel.findOne({
-    userName,
-    _id: { $ne: userId },
-  });
-
-  if (existingUser) {
-    res.status(400).json({ message: "Username already taken" });
-    return;
-  }
-
-  const user = await UserModel.findByIdAndUpdate(
-    userId,
-    { userName },
-    { new: true, runValidators: true }
-  ).select("-__v");
-
-  if (!user) {
-    res.status(404).json({ message: "User not found" });
-    return;
-  }
-
-  res.status(200).json({
-    success: true,
-    message: "Profile updated successfully",
-    user: {
-      email: user.email,
-      userName: user.userName,
-    },
-  });
-});
+);
 
 // ==================== GET ALL USERS ====================
-export const getAllUsers = TryCatch(async (req, res, next) => {
-  // @ts-ignore - userId is added by auth middleware
-  const userId = req.userId;
+export const getAllUsers = TryCatch(
+  async (req: AuthenticatedRequest, res, next) => {
+    const userId = req.user?.userId;
 
-  if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
+    if (!userId) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
+
+    const users = await UserModel.find().select("-__v").sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: users.length,
+      users: users.map((user) => ({
+        email: user.email,
+        userName: user.userName,
+      })),
+    });
   }
+);
 
-  const users = await UserModel.find().select("-__v").sort({ createdAt: -1 });
-
-  res.status(200).json({
-    success: true,
-    count: users.length,
-    users: users.map((user) => ({
-      email: user.email,
-      userName: user.userName,
-    })),
-  });
-});
-
-// ==================== GET USER BY ID ====================
-export const getUserById = TryCatch(async (req, res, next) => {
-  // @ts-ignore - userId is added by auth middleware
-  const requesterId = req.userId;
+// ==================== GET USER BY USERNAME (Public for microservices) ====================
+export const getUserByUserName = TryCatch(async (req, res, next) => {
   const { username } = req.params;
-
-  if (!requesterId) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
-  }
 
   if (!username) {
     res.status(400).json({ message: "Username is required" });

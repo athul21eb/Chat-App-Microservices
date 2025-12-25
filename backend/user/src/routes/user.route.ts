@@ -5,7 +5,7 @@ import {
   getUserProfile,
   updateUserProfile,
   getAllUsers,
-  getUserById,
+  getUserByUserName,
 } from "../controllers/user.controller.js";
 import { authMiddleware } from "../middleware/auth.js";
 
@@ -18,6 +18,6 @@ userRouter.post("/verify", verifyUser);
 // Protected routes (authentication required)
 userRouter.get("/user/profile", authMiddleware, getUserProfile);
 userRouter.get("/user/all", authMiddleware, getAllUsers);
-userRouter.get("/user/:username", authMiddleware, getUserById);
+userRouter.get("/user/:username", getUserByUserName);
 
 userRouter.post("/user/update", authMiddleware, updateUserProfile);

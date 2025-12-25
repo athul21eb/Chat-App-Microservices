@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
+import { MONGO_URI } from "./env.js";
 
 
 const connectDb = async()=>{
-  const url = process.env.MONGO_URI;
+  const url = MONGO_URI;
   if(!url){
     console.error("Mongo URL not found");
     return;

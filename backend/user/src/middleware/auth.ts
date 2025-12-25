@@ -2,17 +2,18 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../config/env.js";
 
-// Extend Express Request type to include userId
-declare global {
-  namespace Express {
-    interface Request {
-      userId?: string;
-    }
-  }
+interface RequestUser {
+  userId: string;
+  userName: string;
+  email: string;
+}
+
+export interface AuthenticatedRequest extends Request {
+  user?: RequestUser | null;
 }
 
 export const authMiddleware = (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ) => {
@@ -33,14 +34,14 @@ export const authMiddleware = (
     }
 
     // Verify token
-    const decoded = jwt.verify(token, JWT_SECRET) as {
-      userId: string;
-      email: string;
-      userName: string;
-    };
+    const decoded = jwt.verify(token, JWT_SECRET) as RequestUser;
 
     // Attach userId to request object
-    req.userId = decoded.userId;
+    req.user = {
+      userId: decoded.userId,
+      userName: decoded.userName,
+      email: decoded.email,
+    };
 
     next();
   } catch (error: any) {
