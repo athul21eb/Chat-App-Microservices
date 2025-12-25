@@ -34,13 +34,43 @@ export const authMiddleware = (
     }
 
     // Verify token
-    const decoded = jwt.verify(token, JWT_SECRET) as RequestUser;
+    const decoded = jwt.verify(token, JWT_SECRET);
 
-    // Attach userId to request object
+    // Validate payload structure
+    if (
+      typeof decoded === "string" ||
+      !decoded ||
+      typeof decoded !== "object"
+    ) {
+      res.status(401).json({ message: "Invalid token payload" });
+      return;
+    }
+
+    // Validate required fields exist and have correct types
+    const { userId, userName, email } = decoded as Record<string, unknown>;
+
+    if (
+      typeof userId !== "string" ||
+      typeof userName !== "string" ||
+      typeof email !== "string"
+    ) {
+      res.status(401).json({ message: "Invalid token payload structure" });
+      return;
+    }
+
+    // Additional validation: ensure fields are not empty
+    if (!userId || !userName || !email) {
+      res
+        .status(401)
+        .json({ message: "Invalid token payload: missing required fields" });
+      return;
+    }
+
+    // Attach validated user data to request object
     req.user = {
-      userId: decoded.userId,
-      userName: decoded.userName,
-      email: decoded.email,
+      userId,
+      userName,
+      email,
     };
 
     next();

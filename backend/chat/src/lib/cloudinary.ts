@@ -8,11 +8,10 @@ import {
 
 dotenv.config();
 
-// @ts-ignore
 cloudinary.config({
-  cloud_name: CLOUD_NAME,
-  api_key: CLOUDINARY_API_KEY,
-  api_secret: CLOUDINARY_API_SECRET,
+  cloud_name: CLOUD_NAME as string,
+  api_key: CLOUDINARY_API_KEY as string,
+  api_secret: CLOUDINARY_API_SECRET as string,
 });
 
 export default cloudinary;

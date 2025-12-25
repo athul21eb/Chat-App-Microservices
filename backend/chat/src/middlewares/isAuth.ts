@@ -33,8 +33,33 @@ export const authMiddleware = (
       return;
     }
 
+    // Validate JWT_SECRET
+    if (!JWT_SECRET) {
+      res
+        .status(500)
+        .json({
+          success: false,
+          message: "Authentication configuration error",
+        });
+      return;
+    }
+
     // Verify token
-    const decoded = jwt.verify(token, JWT_SECRET) as RequestUser;
+    const decoded = jwt.verify(token, JWT_SECRET);
+
+    // Validate payload structure
+    if (
+      typeof decoded === "string" ||
+      !decoded ||
+      typeof decoded.userId !== "string" ||
+      typeof decoded.userName !== "string" ||
+      typeof decoded.email !== "string"
+    ) {
+      res
+        .status(401)
+        .json({ success: false, message: "Invalid token payload" });
+      return;
+    }
 
     // Attach userId to request object
     req.user = {

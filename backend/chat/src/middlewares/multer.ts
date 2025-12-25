@@ -1,5 +1,4 @@
 import multer from "multer";
-// @ts-ignore
 import CloudinaryStorage from "multer-storage-cloudinary";
 import cloudinary from "../lib/cloudinary.js";
 

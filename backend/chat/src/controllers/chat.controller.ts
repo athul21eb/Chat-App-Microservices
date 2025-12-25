@@ -5,6 +5,7 @@ import { MessagesModel } from "../models/message.model.js";
 import axios from "axios";
 import { USER_SERVICE } from "../config/env.js";
 import TryCatch from "../lib/tryCatch.js";
+import { logger } from "../lib/logger.js";
 
 export const createChatController = async (
   req: AuthenticatedRequest,
@@ -15,11 +16,19 @@ export const createChatController = async (
     res.status(401).json({ success: false, message: "Unauthorized" });
     return;
   }
+
   const { otherUserName } = req.body;
   if (!otherUserName) {
     res
       .status(400)
       .json({ success: false, message: "Other user name is required" });
+    return;
+  }
+
+  if (userName === otherUserName) {
+    res
+      .status(400)
+      .json({ success: false, message: "Cannot create chat with yourself" });
     return;
   }
 
@@ -45,7 +54,7 @@ export const createChatController = async (
       chatId: newChat._id,
     });
   } catch (error: any) {
-    console.error("Error creating chat:", error);
+    logger.error("Error creating chat", error);
     res.status(500).json({
       success: false,
       message: "Failed to create chat",
@@ -59,24 +68,25 @@ export const getAllChatsController = async (
   res: Response
 ) => {
   const userName = req.user?.userName;
-  if (!userName) {
+  const userId = req.user?.userId;
+  if (!userName || !userId) {
     res.status(401).json({ success: false, message: "Unauthorized" });
     return;
   }
 
   try {
-    console.log(userName);
+    logger.debug("Fetching chats for user", { userName });
     const chats = await ChatModel.find({ users: userName }).sort({
       updatedAt: -1,
     });
-    console.log(chats);
+
     const chatWithUserData = await Promise.all(
       chats.map(async (chat) => {
         const otherUserName = chat.users.find((name) => name !== userName);
 
         const unseenCount = await MessagesModel.countDocuments({
           chatId: chat._id,
-          sender: { $ne: userName },
+          sender: { $ne: userId },
           seen: false,
         });
 
@@ -97,7 +107,9 @@ export const getAllChatsController = async (
             },
           };
         } catch (error) {
-          console.log(error);
+          logger.error("Failed to fetch user data for chat", error, {
+            otherUserName,
+          });
           return {
             user: { userName: otherUserName, id: "Unknown Id" },
             chat: {
@@ -116,7 +128,7 @@ export const getAllChatsController = async (
       chats: chatWithUserData,
     });
   } catch (error: any) {
-    console.error("Error fetching chats:", error);
+    logger.error("Error fetching chats", error);
     res.status(500).json({
       success: false,
       message: "Failed to fetch chats",
@@ -176,8 +188,8 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
   );
 
   if (!otherUserName) {
-    res.status(401).json({
-      message: "No other user",
+    res.status(500).json({
+      message: "Chat data integrity error: missing other user",
     });
     return;
   }
@@ -185,7 +197,7 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
   //socket setup
   let messageData: any = {
     chatId: chatId,
-    sender: senderName,
+    sender: senderId,
     seen: false,
     seenAt: undefined,
   };
@@ -268,21 +280,15 @@ export const getMessagesByChat = TryCatch(
       return;
     }
 
-    const messagesToMarkSeen = await MessagesModel.find({
-      chatId: chatId,
-      sender: { $ne: userName },
-      seen: false,
-    });
-
+    // Mark messages as seen - seenAt will be set automatically by middleware
     await MessagesModel.updateMany(
       {
         chatId: chatId,
-        sender: { $ne: userName },
+        sender: { $ne: userId },
         seen: false,
       },
       {
         seen: true,
-        seenAt: new Date(),
       }
     );
 
@@ -291,18 +297,17 @@ export const getMessagesByChat = TryCatch(
     });
 
     const otherUserName = chat.users.find((name) => name !== userName);
-
+    if (!otherUserName) {
+      res.status(400).json({
+        message: "No other user",
+      });
+      return;
+    }
     try {
       const { data } = await axios.get(
-        `${process.env.USER_SERVICE}/api/v1/user/${otherUserName}`
+        `${USER_SERVICE}/api/v1/user/${otherUserName}`
       );
 
-      if (!otherUserName) {
-        res.status(400).json({
-          message: "No other user",
-        });
-        return;
-      }
       //socket work
 
       res.json({
@@ -310,7 +315,9 @@ export const getMessagesByChat = TryCatch(
         user: data,
       });
     } catch (error) {
-      console.log(error);
+      logger.error("Failed to fetch user data for messages", error, {
+        otherUserName,
+      });
       res.json({
         messages,
         user: { userName: otherUserName, id: "Unknown Id" },

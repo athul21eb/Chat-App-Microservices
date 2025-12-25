@@ -1,5 +1,6 @@
 import { createTransport } from "nodemailer";
 import { SMTP_PASS, SMTP_USER } from "../config/env.js";
+import { logger } from "./logger.js";
 
 const createOTPEmailTemplate = (otp: string) => {
   return `
@@ -91,7 +92,11 @@ const createOTPEmailTemplate = (otp: string) => {
   `;
 };
 
-const sendMail = async (to: string, subject: string, otp: string) => {
+const sendMail = async (
+  to: string,
+  subject: string,
+  otp: string
+): Promise<void> => {
   try {
     const transporter = createTransport({
       host: "smtp.gmail.com",
@@ -111,9 +116,9 @@ const sendMail = async (to: string, subject: string, otp: string) => {
       text: `Your OTP code is: ${otp}. This code will expire in 5 minutes.`, // Fallback for email clients that don't support HTML
     });
 
-    console.log(`✅ OTP mail sent to ${to}`);
+    logger.info("OTP mail sent successfully", { to });
   } catch (error) {
-    console.log("❌ Failed to send OTP mail", error);
+    logger.error("Failed to send OTP mail", error, { to });
     throw error;
   }
 };
