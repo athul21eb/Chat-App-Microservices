@@ -142,7 +142,7 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
   const senderName = req.user?.userName;
   const { chatId, text } = req.body;
   const imageFile = req.file;
-
+ 
   if (!senderId || !senderName) {
     res.status(401).json({
       message: "unauthorized",
@@ -204,8 +204,8 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
 
   if (imageFile) {
     messageData.image = {
-      url: imageFile.path,
-      publicId: imageFile.filename,
+      url: (imageFile as any).secure_url || (imageFile as any).url,
+      publicId: (imageFile as any).public_id,
     };
     messageData.messageType = "image";
     messageData.text = text || "";
@@ -235,6 +235,7 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
   //emit to sockets
 
   res.status(201).json({
+    success: true,
     message: savedMessage,
     sender: senderId,
   });

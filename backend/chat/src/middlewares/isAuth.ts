@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../config/env.js";
+import { logger } from "../lib/logger.js";
 
 interface RequestUser {
   userId: string;

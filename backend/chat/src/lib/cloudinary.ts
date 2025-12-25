@@ -1,4 +1,4 @@
-import { v2 as cloudinary } from "cloudinary";
+import cloudinary from "cloudinary";
 import dotenv from "dotenv";
 import {
   CLOUD_NAME,
@@ -8,7 +8,7 @@ import {
 
 dotenv.config();
 
-cloudinary.config({
+cloudinary.v2.config({
   cloud_name: CLOUD_NAME as string,
   api_key: CLOUDINARY_API_KEY as string,
   api_secret: CLOUDINARY_API_SECRET as string,
